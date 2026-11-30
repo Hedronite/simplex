@@ -1,0 +1,317 @@
+name: go-tops
+
+# The Go-TOPS drop-in (GO_TOPS.md §11): one job. On a push or a pull request each
+# leg runs the gate and judges it (ruling C9: until the required laws are judged,
+# the gate exits 1 on them alone, and that is a pass). When the workflow is
+# dispatched by hand, only the ubuntu leg acts: it is the ledger leg, and it writes
+# or refreshes the ledger instead of running the gate (GO_TOPS.md §6.7). Every
+# action is pinned by commit SHA (the comment names the release), and the job only
+# reads.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "init writes the first ledger; refresh lowers the entries of the committed one"
+        type: choice
+        options: [init, refresh]
+        default: init
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-tops-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: gate (${{ matrix.leg }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { leg: ubuntu, os: ubuntu-latest, go: "1.27.4", lint_platform: linux-amd64 }
+          - { leg: macos, os: macos-latest, go: "1.27.4", lint_platform: darwin-arm64 }
+          - { leg: floor, os: ubuntu-latest, go: "1.27.0" }
+    steps:
+      # A manual dispatch runs the ubuntu leg only: the other legs skip every step.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name != 'workflow_dispatch' || matrix.leg == 'ubuntu'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: github.event_name != 'workflow_dispatch' || matrix.leg == 'ubuntu'
+        with:
+          go-version: ${{ matrix.go }}
+          cache-dependency-path: |
+            go.sum
+            tools/go.sum
+      # The gate runs golangci-lint from .go-tops/bin or PATH (GO_TOPS.md §10), so it
+      # is installed before the gate. The archive is checked against the SHA-256
+      # pinned here, the same value as go-tops.lock for the platform, and the gate
+      # checks the installed executable against the lock before it runs it. A bump
+      # is a new hash here and a reviewed change to the lock.
+      - name: install golangci-lint v2.15.0
+        if: matrix.leg != 'floor' && (github.event_name != 'workflow_dispatch' || matrix.leg == 'ubuntu')
+        env:
+          VERSION: "2.15.0"
+          PLATFORM: ${{ matrix.lint_platform }}
+        run: |
+          set -euo pipefail
+          case "$PLATFORM" in
+            linux-amd64)  sha=9b7fe6a6bf6334b98decf8d86b11415ea7889afdabdd1959fdce23af2a9ebcea ;;
+            darwin-arm64) sha=d1e409481a8ca846c4bc97e781eb5cb1bd5c23353a0b3977a1cbda1b1b6447d5 ;;
+            *) echo "::error::no pinned hash for $PLATFORM"; exit 1 ;;
+          esac
+          archive="$RUNNER_TEMP/golangci-lint.tar.gz"
+          curl --fail --silent --show-error --location --output "$archive" \
+            "https://github.com/golangci/golangci-lint/releases/download/v$VERSION/golangci-lint-$VERSION-$PLATFORM.tar.gz"
+          echo "$sha  $archive" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/golangci-lint"
+          tar -xzf "$archive" --strip-components=1 -C "$RUNNER_TEMP/golangci-lint"
+          echo "$RUNNER_TEMP/golangci-lint" >> "$GITHUB_PATH"
+      # setup-go installs the latest release of the floor language version; this
+      # step proves the floor leg runs it and not another toolchain.
+      - name: toolchain is the floor release
+        if: matrix.leg == 'floor' && github.event_name != 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          got="$(go env GOVERSION)"
+          echo "GOVERSION=${got}"
+          case "${got}" in
+            go1.27.0|go1.27.0.*) ;;
+            *) echo "::error::the floor leg runs ${got}, not a go1.27.0 release"; exit 1 ;;
+          esac
+      # The first ledger (GO_TOPS.md section 6.7). A repository adopting Go-TOPS has no
+      # ledger on its default branch and cannot run the workflow by hand until the
+      # workflow is on that branch, so the ubuntu leg, the ledger leg, writes the first
+      # ledger on a pull request. `baseline --status` prints one JSON line and exits 0
+      # for first-ledger-due (enforce is ratchet and neither the base nor this tree has a
+      # ledger), 1 for present, deleted or not-ratchet (enforce is advisory or hard), and
+      # 2 with state error when it cannot tell. The
+      # step reads the state from that line and acts only on a code and a state that
+      # agree: due writes the ledger on this leg's own build, uploads it as
+      # go-tops-baseline and fails the run until that file is committed, unchanged;
+      # proceed runs the gate and its judge; anything else, a missing or unknown state
+      # included, fails the run on the ubuntu leg. The macOS leg asks too, and while a
+      # first ledger is due it runs no gate, which would only fail on the missing ledger:
+      # the ubuntu leg fails the run. The step records the exit code with set +e, so
+      # bash -e does not abort on the status exit 1 or 2. The status reads the base that
+      # go-tops.yaml configures, as the gate does, so both answer for the same diff.
+      - name: is a first ledger due (baseline --status)
+        id: status
+        if: matrix.leg != 'floor' && github.event_name == 'pull_request'
+        env:
+          GOTOOLCHAIN: local
+        run: |
+          set +e
+          line="$(go tool -modfile=tools/go.mod gotops baseline --status)"
+          code=$?  # 0 due, 1 not due, 2 cannot tell: read before any later command
+          echo "$line"
+          state="$(printf '%s\n' "$line" | jq -e -r .state 2>/dev/null)" || state=""
+          case "$code:$state" in
+            0:first-ledger-due) action=due ;;
+            1:present | 1:deleted | 1:not-ratchet) action=proceed ;;
+            *) action=stop ;;
+          esac
+          {
+            echo "code=$code"
+            echo "state=$state"
+            echo "action=$action"
+          } >> "$GITHUB_OUTPUT"
+          exit 0
+      - name: baseline --status could not tell
+        if: matrix.leg == 'ubuntu' && github.event_name == 'pull_request' && steps.status.outputs.action != 'due' && steps.status.outputs.action != 'proceed'
+        env:
+          STATUS_CODE: ${{ steps.status.outputs.code }}
+          STATUS_STATE: ${{ steps.status.outputs.state }}
+        run: |
+          echo "::error::gotops baseline --status exited '$STATUS_CODE' with the state '$STATUS_STATE': it could not tell whether a first ledger is due, so the run fails closed"
+          exit 1
+      - name: write the first ledger on the ledger leg
+        if: matrix.leg == 'ubuntu' && steps.status.outputs.action == 'due'
+        env:
+          GOTOOLCHAIN: local
+        run: go tool -modfile=tools/go.mod gotops baseline --init
+      - name: upload the first ledger as go-tops-baseline
+        if: matrix.leg == 'ubuntu' && steps.status.outputs.action == 'due'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: go-tops-baseline
+          # .go-tops is a hidden directory, which the action skips by default.
+          path: .go-tops/baseline.json
+          include-hidden-files: true
+          if-no-files-found: error
+      - name: a first ledger is due, and the ubuntu leg writes it
+        if: matrix.leg == 'macos' && steps.status.outputs.action == 'due'
+        run: |
+          echo "::notice::this repository has no ledger yet: the ubuntu leg writes the first one and fails the run until it is committed, so this leg runs no gate"
+      - name: the first ledger is written, not committed
+        if: matrix.leg == 'ubuntu' && steps.status.outputs.action == 'due'
+        run: |
+          echo "::error::this repository has no ledger. The ledger leg wrote one and uploaded it as the go-tops-baseline artifact of this run: download it, commit .go-tops/baseline.json unchanged and push. The run fails until that file is committed."
+          exit 1
+      # The gate leg: gotops runs every layer. The step records the exit code and
+      # does not fail on it; the next step judges it (ruling C9).
+      - name: gate
+        id: gate
+        if: matrix.leg != 'floor' && github.event_name != 'workflow_dispatch' && steps.status.outputs.action != 'due'
+        env:
+          GOTOOLCHAIN: local
+        run: |
+          set +e
+          go tool -modfile=tools/go.mod gotops gate
+          code=$?
+          echo "code=${code}" >> "$GITHUB_OUTPUT"
+          exit 0
+      # Judge the gate on every gate leg, from the report and the exit code (GO_TOPS.md
+      # section 3.3, ruling C9). Exit 0 and exit 1 are both read against the report:
+      # every layer in range ran and is pass or skip (the mutation layer may also be
+      # vacuous, when the diff changes no production line), the run is not partial, and the
+      # only failed item, if any, is the required laws, all reported not evaluated,
+      # with no law judged and none refused until M5 readers land; once every required
+      # law is judged, ruling C9 retires and a laws-only failure is not a pass. An exit 0
+      # with a failed layer (an advisory run) or from a partial run is not a pass. Any
+      # other exit code is a failure. The ratchet is judged on the ledger leg only
+      # (GO_TOPS.md section 6.7); this repository's ledger leg is the ubuntu leg, so
+      # it must report pass, and the other gate legs pass or skip, a skip only when
+      # the run's build differs from the ledger's (ruling C3b): a skip on the ledger's
+      # own build judged nothing. The mutation layer is off only until a day after
+      # today (UTC), and a pass counts no unexplained survivor (section 6.4). If the ledger leg reports skip, the baseline was
+      # recorded under a build no leg runs. The step fails closed: a missing exit
+      # code (a step before the gate failed), a missing report, a report that is not
+      # JSON and a missing field are failures.
+      - name: judge the gate (ruling C9) and the ratchet on the ledger leg
+        if: always() && matrix.leg != 'floor' && github.event_name != 'workflow_dispatch' && steps.status.outputs.action != 'due'
+        env:
+          GATE_EXIT: ${{ steps.gate.outputs.code }}
+          LEG: ${{ matrix.leg }}
+          STATUS_STATE: ${{ steps.status.outputs.state }}
+        run: |
+          set -uo pipefail
+          report=.go-tops/report.json
+          fail() { echo "::error::$*"; exit 1; }
+          case "${GATE_EXIT:-}" in
+            0|1) ;;
+            "") fail "the gate step recorded no exit code: a step before it failed, so the gate did not run" ;;
+            *)
+              case "$GATE_EXIT:${STATUS_STATE:-}" in
+                2:deleted) fail "the gate exited 2 and the ledger was deleted: deleting the ledger is not a reset: restore .go-tops/baseline.json from the base or HEAD, because a ledger changes only through gotops baseline." ;;
+                2:*) fail "the gate exited 2: a configuration or custody error: go-tops.yaml or go-tops.lock is invalid, a pinned tool does not match the lock, or the ledger is missing or differs from HEAD. The log above names it; gotops check and gotops lock --verify show it locally." ;;
+                3:*) fail "the gate exited 3: an environment error: the repository or a tool could not be read, or no C compiler is available for cgo. The log above names it." ;;
+                4:*) fail "the gate exited 4: refused in CI: a dry run or a range that leaves a required law out is not run in CI." ;;
+                *) fail "the gate exited $GATE_EXIT, which the protocol gives no meaning: not a verdict" ;;
+              esac ;;
+          esac
+          test -f "$report" || fail "the gate wrote no ${report}"
+          jq -e 'type == "object"' "$report" > /dev/null 2>&1 || fail "${report} is not a JSON report"
+          enforce="$(jq -e -r .enforce "$report")" || fail "the report names no enforce mode"
+          outcome=""
+          if [ "$enforce" = ratchet ]; then
+            outcome="$(jq -e -r .ratchet.outcome "$report")" || fail "the report has no ratchet outcome under enforce: ratchet"
+            case "$LEG:$outcome" in
+              ubuntu:pass|macos:pass|macos:skip) ;;
+              ubuntu:fail) fail "the ratchet fails: a function is over its ledger entry" ;;
+              ubuntu:*) fail "the ubuntu leg is the ledger leg but reports a ratchet outcome of $outcome: the baseline was recorded under another build. The first ledger comes from the pull-request run of this leg, which writes it on this leg's own build when none exists. To replace a ledger recorded under another build, run the workflow by hand with mode init or refresh after the workflow is on the default branch, and commit the file it uploads." ;;
+              *) fail "the ratchet outcome is $outcome on the $LEG leg" ;;
+            esac
+          fi
+          if [ "$outcome" = skip ]; then
+            jq -e '(.ratchet.ledger_build | .tags |= sort) != (.ratchet.run_build | .tags |= sort)' "$report" > /dev/null \
+              || fail "the ratchet was skipped on the ledger's own build, or the report names no builds, so it judged nothing (C3b)"
+          fi
+          jq -e '
+            [.layers[] | select(.id == "mutation") | select(
+              (.outcome == "pass" and .details.survived_unexplained != 0)
+              or (.outcome == "skip" and (((.expires | type) != "string")
+                or ((.expires | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")) | not)
+                or .expires <= (now | strftime("%Y-%m-%d")))))] | length == 0
+          ' "$report" > /dev/null || fail "the mutation layer passed with an unexplained survivor or no count, or it is off without a date after today (GO_TOPS.md section 6.4)"
+          jq -e --argjson code "$GATE_EXIT" '
+            ([.layers[] | select(.outcome != "pass" and .outcome != "skip" and ((.id == "mutation" and .outcome == "vacuous") | not))] | length) == 0
+            and .summary.outcome != "partial"
+            and (.layer_counts.ran | type) == "number"
+            and .layer_counts.ran == .layer_counts.enabled_in_range
+            and ((.summary.failed - ["laws"]) | length) == 0
+            and .summary.exit_code == $code
+            and ($code == 0 or (.summary.failed | length) > 0)
+            and (if (.summary.failed | any(. == "laws")) then
+                     def c9_laws_ok:
+                     (.laws.required // 0) as $req
+                     | (.laws.judged // 0) as $judged
+                     | (.laws.required_not_evaluated // 0) as $ne
+                     | ([.laws.results[] | select(.verdict == "refuse")] | length) == 0
+                     and ($req > 0)
+                     and ($judged < $req)
+                     and (
+                       ($judged == 0 and $req == $ne)
+                       or ($judged > 0
+                         and $ne == ($req - $judged)
+                         and ([(.laws.results // [])[] as $r
+                           | select(($r.verdict != "not-evaluated") and (($r.verdict | IN("allow","ack")) | not))] | length) == 0
+                         and ([(.laws.results // [])[] as $r
+                           | select(($r.verdict == "not-evaluated") and (($r.reason // "") != "no_reader"))] | length) == 0));
+                   c9_laws_ok
+                 else true end)
+          ' "$report" > /dev/null || fail "the gate report is not a pass under ruling C9: the gate exited $GATE_EXIT and its report says another exit code, a layer failed or did not run, the run was partial, or something besides the required laws (ruling C9 (M4, interim, or retired)) failed"
+      # The floor leg builds and tests on the floor toolchain. The gate itself
+      # runs on the other legs: a narrowed gate run leaves laws out of range.
+      - name: build and test on the floor
+        if: matrix.leg == 'floor' && github.event_name != 'workflow_dispatch'
+        env:
+          GOTOOLCHAIN: local
+          CGO_ENABLED: "1"
+        run: |
+          go build ./...
+          go test -race -shuffle=on -count=1 ./...
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.leg != 'floor' && github.event_name != 'workflow_dispatch'
+        with:
+          name: go-tops-${{ matrix.leg }}
+          # Hidden files are off by default and .go-tops is a hidden directory;
+          # the downloaded binaries in .go-tops/bin are not an artifact, and the
+          # ledger travels only in go-tops-baseline.
+          path: |
+            .go-tops/
+            !.go-tops/bin/
+            !.go-tops/baseline.json
+          include-hidden-files: true
+          if-no-files-found: warn
+      # Run this workflow by hand (workflow_dispatch) to write or refresh the ledger
+      # on the ledger leg's build: the ubuntu runner and toolchain of the gate leg,
+      # with the pinned golangci-lint installed above, because the feeding layers
+      # read its output. Download the artifact and commit .go-tops/baseline.json.
+      # init refuses when a ledger exists; refresh only lowers entries.
+      # --accept-regression is not run here: raise or add an entry by hand, on the
+      # ledger leg's build (GO_TOPS.md item 6). The input picks a step; it is never
+      # put into a command.
+      - name: write the first ledger
+        if: github.event_name == 'workflow_dispatch' && matrix.leg == 'ubuntu' && inputs.mode == 'init'
+        env:
+          GOTOOLCHAIN: local
+        run: go tool -modfile=tools/go.mod gotops baseline --init
+      - name: refresh the ledger
+        if: github.event_name == 'workflow_dispatch' && matrix.leg == 'ubuntu' && inputs.mode == 'refresh'
+        env:
+          GOTOOLCHAIN: local
+        run: |
+          go tool -modfile=tools/go.mod gotops baseline
+          if git diff --quiet -- .go-tops/baseline.json; then
+            echo "unchanged: same ledger uploaded"
+          fi
+      - name: upload the ledger as go-tops-baseline
+        if: github.event_name == 'workflow_dispatch' && matrix.leg == 'ubuntu'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: go-tops-baseline
+          # .go-tops is a hidden directory, which the action skips by default.
+          path: .go-tops/baseline.json
+          include-hidden-files: true
+          if-no-files-found: error
