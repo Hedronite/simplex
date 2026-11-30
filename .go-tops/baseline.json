@@ -1,0 +1,107 @@
+{
+  "build": {
+    "cgo_enabled": true,
+    "goarch": "amd64",
+    "goos": "linux",
+    "tags": []
+  },
+  "judged_laws": 16,
+  "ledger": {
+    "functions": {
+      "github.com/Hedronite/simplex/cmd/simplex.runCheck": 11.306818181818182,
+      "github.com/Hedronite/simplex/cmd/simplex.runServe": 27.3318161128812,
+      "github.com/Hedronite/simplex/cmd/simplex.runValidate": 18.1366875,
+      "github.com/Hedronite/simplex/internal/check.Run": 12.083333333333334,
+      "github.com/Hedronite/simplex/internal/check.safePath": 11,
+      "github.com/Hedronite/simplex/internal/config.Error.Error": 12,
+      "github.com/Hedronite/simplex/internal/config.nodeDesc": 22.145003756574003,
+      "github.com/Hedronite/simplex/internal/config.parse": 21.002260240272253,
+      "github.com/Hedronite/simplex/internal/config.parseCanaries": 25.80374631824843,
+      "github.com/Hedronite/simplex/internal/config.parseChecks": 31.734542498602856,
+      "github.com/Hedronite/simplex/internal/config.parseHolds": 30.807692307692307,
+      "github.com/Hedronite/simplex/internal/config.parseHosts": 18.515625,
+      "github.com/Hedronite/simplex/internal/config.parseTailscale": 12.377875271638853,
+      "github.com/Hedronite/simplex/internal/config.parseVantage": 12.028549962434258,
+      "github.com/Hedronite/simplex/internal/config.validateRefs": 15.003515625,
+      "github.com/Hedronite/simplex/internal/metrics.encoder.document": 16,
+      "github.com/Hedronite/simplex/internal/metrics.escapeLabel": 25.717505634861002,
+      "github.com/Hedronite/simplex/internal/overlay.Overlay.Resolve": 14,
+      "github.com/Hedronite/simplex/internal/overlay.nodeDesc": 40.15852742299024,
+      "github.com/Hedronite/simplex/internal/overlay.parse": 12.026868804664723,
+      "github.com/Hedronite/simplex/internal/overlay.parseHosts": 16.108,
+      "github.com/Hedronite/simplex/internal/overlay.parseOverrides": 31.00630979035213,
+      "github.com/Hedronite/simplex/internal/probe.Options.probeHTTP": 11.349746247705433,
+      "github.com/Hedronite/simplex/internal/probe.classifyHTTPError": 14.184000000000001,
+      "github.com/Hedronite/simplex/internal/severity.Evaluate": 24,
+      "github.com/Hedronite/simplex/internal/severity.pairPass": 13,
+      "github.com/Hedronite/simplex/internal/severity.validate": 13.03790087463557,
+      "github.com/Hedronite/simplex/internal/severity.validateEnrichment": 11,
+      "github.com/Hedronite/simplex/internal/table.Render": 14,
+      "github.com/Hedronite/simplex/internal/vantage.NetworkLister.HasTailnetAddress": 90
+    },
+    "laws": {
+      "G-08": {
+        "cmd/simplex/serve_test.go": 3,
+        "internal/loop/loop_test.go": 7,
+        "internal/probe/probe_test.go": 3,
+        "internal/probe/synctest_test.go": 1
+      },
+      "G-11": {
+        "internal/config/config_test.go": 1,
+        "internal/overlay/loader_test.go": 2,
+        "internal/tailscale/client_test.go": 1
+      },
+      "G-12": {
+        "cmd/simplex/check.go": 1,
+        "cmd/simplex/check_test.go": 8,
+        "cmd/simplex/fakes_test.go": 1,
+        "cmd/simplex/serve.go": 5,
+        "cmd/simplex/serve_headers_test.go": 1,
+        "cmd/simplex/serve_process_test.go": 7,
+        "cmd/simplex/serve_test.go": 6,
+        "cmd/simplex/validate_test.go": 2,
+        "grafana/dashboard_test.go": 27,
+        "internal/check/check_test.go": 1,
+        "internal/check/enrich_test.go": 5,
+        "internal/config/config_test.go": 5,
+        "internal/conformance/conformance_test.go": 1,
+        "internal/failure/failure.go": 2,
+        "internal/loop/loop_test.go": 5,
+        "internal/outfile/outfile.go": 4,
+        "internal/outfile/outfile_test.go": 2,
+        "internal/probe/probe_test.go": 12,
+        "internal/probe/ssh.go": 2,
+        "internal/probe/ssh_test.go": 19,
+        "internal/probe/tcp.go": 1,
+        "internal/tailscale/client_test.go": 6
+      },
+      "G-16": {
+        "cmd/simplex/check_test.go": 2,
+        "cmd/simplex/root.go": 1,
+        "cmd/simplex/serve.go": 2,
+        "cmd/simplex/serve_headers_test.go": 1,
+        "cmd/simplex/serve_process_test.go": 7,
+        "cmd/simplex/serve_scrape_test.go": 1,
+        "cmd/simplex/serve_test.go": 5,
+        "internal/check/enrich_test.go": 1,
+        "internal/probe/probe_test.go": 3,
+        "internal/probe/ssh_test.go": 3,
+        "internal/tailscale/client_test.go": 1,
+        "internal/treegate/names_test.go": 1
+      },
+      "G-17": {
+        "cmd/simplex/serve.go": 1
+      },
+      "G-19": {
+        "internal/probe/http.go": 2,
+        "internal/tailscale/client.go": 1
+      },
+      "G-37": {
+        "internal/severity/severity_test.go": 1
+      }
+    },
+    "packages": {
+      "github.com/Hedronite/simplex/internal/vantage": {"statements_pct": 51.42857142857143, "uncovered": 17}
+    }
+  }
+}
