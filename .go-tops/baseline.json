@@ -5,7 +5,26 @@
     "goos": "linux",
     "tags": []
   },
-  "judged_laws": 16,
+  "judged": [
+    "G-02",
+    "G-07",
+    "G-08",
+    "G-11",
+    "G-12",
+    "G-16",
+    "G-17",
+    "G-18",
+    "G-19",
+    "G-25",
+    "G-26",
+    "G-33",
+    "G-34",
+    "G-37",
+    "G-38",
+    "G-40",
+    "G-42"
+  ],
+  "judged_laws": 17,
   "ledger": {
     "functions": {
       "github.com/Hedronite/simplex/cmd/simplex.runCheck": 11.306818181818182,
@@ -98,10 +117,18 @@
       },
       "G-37": {
         "internal/severity/severity_test.go": 1
+      },
+      "G-42": {
+        "cmd/simplex/serve.go": 2,
+        "internal/probe/probe.go": 1
       }
     },
     "packages": {
       "github.com/Hedronite/simplex/internal/vantage": {"statements_pct": 51.42857142857143, "uncovered": 17}
     }
-  }
+  },
+  "regressions": [
+    {"from": null, "key": "G-42:cmd/simplex/serve.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "Re-pin Go-TOPS to the M6c kit", "to": 2},
+    {"from": null, "key": "G-42:internal/probe/probe.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "Re-pin Go-TOPS to the M6c kit", "to": 1}
+  ]
 }
