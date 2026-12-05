@@ -125,10 +125,40 @@
     },
     "packages": {
       "github.com/Hedronite/simplex/internal/vantage": {"statements_pct": 51.42857142857143, "uncovered": 17}
+    },
+    "survivors": {
+      "cmd/simplex/check.go": 6,
+      "cmd/simplex/serve.go": 13,
+      "cmd/simplex/validate.go": 7,
+      "internal/check/check.go": 33,
+      "internal/config/config.go": 49,
+      "internal/document/document.go": 44,
+      "internal/loop/loop.go": 1,
+      "internal/metrics/metrics.go": 4,
+      "internal/outfile/outfile.go": 1,
+      "internal/overlay/loader.go": 28,
+      "internal/probe/http.go": 6,
+      "internal/probe/probe.go": 3,
+      "internal/probe/ssh.go": 5,
+      "internal/probe/tcp.go": 1,
+      "internal/severity/severity.go": 6,
+      "internal/table/table.go": 5,
+      "internal/tailscale/client.go": 2,
+      "internal/tailscale/decode.go": 1,
+      "internal/vantage/net.go": 5,
+      "internal/vantage/vantage.go": 2
     }
   },
   "regressions": [
     {"from": null, "key": "G-42:cmd/simplex/serve.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "Re-pin Go-TOPS to the M6c kit", "to": 2},
     {"from": null, "key": "G-42:internal/probe/probe.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "Re-pin Go-TOPS to the M6c kit", "to": 1}
+  ],
+  "survivors_timed_out": [
+    "cmd/simplex/serve.go:listenAllowed:INVERT_LOGICAL:984c74e5ea533eae637179e2bdba77b4ca5c7899ab2ae64518c016189cbe0583",
+    "internal/probe/probe.go:Options.withDefaults:CONDITIONALS_BOUNDARY:0d85982a2e7066521ccc02ea6e427797ba2adb5c1993a2a0081d885b7e9d8522",
+    "internal/probe/probe.go:Options.withDefaults:CONDITIONALS_NEGATION:0d527941a2b38dcab476920e0d9f205c6a496cc3a0c1bc7e5f450229e0a5d970",
+    "internal/probe/ssh.go:readBanner:CONDITIONALS_NEGATION:ca6b720e4445caac3415f154e28f2e3fbd34a5b6d732b544e22ac368dc5125b6",
+    "internal/severity/severity.go:deriveHosts:CONDITIONALS_NEGATION:9634bab6fb6d43b1e3183db5dc21bc4bf8ccbd8c1095e3f1650e24d1c85753db",
+    "internal/severity/severity.go:deriveHosts:CONDITIONALS_NEGATION:fddefe38b1a261e59ebf50abd421d6a587760d57e55696bbbf6f919f867e6b40"
   ]
 }
