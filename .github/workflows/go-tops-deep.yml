@@ -1,0 +1,425 @@
+name: go-tops-deep
+
+# The Go-TOPS deep job (GO_TOPS.md section 11): tier 2.
+#
+# - On a schedule and by hand: the whole-module mutation in shard jobs, then
+#   gate --max-tier 2 on their results with the timed fuzzing, stress and
+#   benchmark layers, the native test legs and cross builds beside it. A dispatch
+#   on a pull request's branch with survivors set to lower or raise writes the
+#   survivors kind of the baseline instead, on this ledger build.
+# - On a pull request: nothing, unless the survivors record is due. Then a pull
+#   request labeled protocol-change records it from the shard jobs on this ledger
+#   build and uploads .go-tops/baseline.json as go-tops-baseline; the run fails
+#   until that file is committed unchanged, and without the label it fails
+#   naming it. A first ledger and law rows come first, from go-tops.yml.
+#
+# Every action is pinned by commit SHA (the comment names the release), and the
+# jobs only read.
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      survivors:
+        description: "gate runs the deep gate; lower or raise writes the survivors kind on this branch"
+        type: choice
+        options: [gate, lower, raise]
+        default: gate
+      reason:
+        description: "raise: why the debt grows, three words or more"
+        type: string
+        default: ""
+      owner:
+        description: "raise: one handle"
+        type: string
+        default: ""
+  # Labeling starts a run: a label added after the push would otherwise start none.
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+# A push to a pull request supersedes its older run. A scheduled or dispatched
+# run is never cancelled.
+concurrency:
+  group: go-tops-deep-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GOTOOLCHAIN: local
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      mode: ${{ steps.mode.outputs.mode }}
+      first: ${{ steps.first.outputs.first }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.4"
+          cache-dependency-path: |
+            go.sum
+            tools/go.sum
+      # The inputs of a dispatch and the labels of a pull request reach the script
+      # through the environment, never spliced into it. A pull request records the
+      # survivors kind when it is due and labeled protocol-change, and otherwise
+      # does nothing. A dispatched write goes on a pull request's branch, and a
+      # raise also needs a reason, an owner and the label.
+      - name: what this run does
+        id: mode
+        env:
+          EVENT: ${{ github.event_name }}
+          LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
+          INPUT_SURVIVORS: ${{ inputs.survivors }}
+          INPUT_REASON: ${{ inputs.reason }}
+          INPUT_OWNER: ${{ inputs.owner }}
+          BRANCH: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = pull_request ]; then
+            set +e
+            line="$(go tool -modfile=tools/go.mod gotops baseline --status)"
+            code=$?  # 0 due, 1 not due, 2 cannot tell: read before any later command
+            set -e
+            echo "$line"
+            state="$(printf '%s\n' "$line" | jq -e -r .state 2>/dev/null)" || state=""
+            mode=none
+            case "$code:$state" in
+              0:survivors-due)
+                if ! printf '%s' "$LABELS" | jq -e 'index("protocol-change") != null' >/dev/null; then
+                  echo "::error::the survivors kind is not recorded: label this pull request protocol-change so that this run records it (GO_TOPS.md section 11)"
+                  exit 1
+                fi
+                mode=record ;;
+              0:first-ledger-due | 0:law-rows-due)
+                echo "::notice::go-tops.yml writes the ledger first ($state); once that file is committed, this workflow records the survivors kind" ;;
+              1:present | 1:not-ratchet) ;;
+              *) echo "::error::gotops baseline --status exited $code with the state '$state'"; exit 1 ;;
+            esac
+            echo "mode=$mode" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          mode="$INPUT_SURVIVORS"
+          if [ -z "$mode" ]; then mode=gate; fi
+          case "$mode" in
+            gate) ;;
+            lower | raise)
+              if [ "$BRANCH" = main ]; then
+                echo "::error::the survivors kind is written on a pull request's branch, never on main"
+                exit 1
+              fi ;;
+            *) echo "::error::unknown mode $mode"; exit 1 ;;
+          esac
+          if [ "$mode" = raise ]; then
+            if [ -z "$INPUT_REASON" ] || [ -z "$INPUT_OWNER" ]; then
+              echo "::error::a raise needs a reason and an owner"
+              exit 1
+            fi
+            labels="$(gh pr list --head "$BRANCH" --state open --json labels --jq '.[].labels[].name')"
+            if ! printf '%s\n' "$labels" | grep -qx protocol-change; then
+              echo "::error::a raise needs an open pull request from $BRANCH labeled protocol-change"
+              exit 1
+            fi
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+      # Not before the record: while the survivors kind is due there is nothing
+      # to hold survivors to, so the run does no tier 2 work and is not green.
+      - name: is a survivors record due (baseline --status)
+        id: status
+        if: steps.mode.outputs.mode == 'gate'
+        run: |
+          set +e
+          line="$(go tool -modfile=tools/go.mod gotops baseline --status)"
+          code=$?  # 0 due, 1 not due, 2 cannot tell: read before any later command
+          set -e
+          echo "$line"
+          state="$(printf '%s\n' "$line" | jq -e -r .state 2>/dev/null)" || state=""
+          case "$code:$state" in
+            1:present | 1:not-ratchet) ;;
+            0:survivors-due)
+              echo "::error::the baseline records no survivors kind, so this run does no tier 2 work and fails. This workflow records the kind on a pull request labeled protocol-change (GO_TOPS.md section 11)."
+              exit 1 ;;
+            0:law-rows-due)
+              echo "::error::the baseline holds no row for a newly judged law, so this run does no tier 2 work and fails. go-tops.yml records the rows on a pull request labeled protocol-change (GO_TOPS.md section 11)."
+              exit 1 ;;
+            *) echo "::error::gotops baseline --status exited $code with the state '$state'"; exit 1 ;;
+          esac
+          echo "path=$(printf '%s\n' "$line" | jq -r '.path // ".go-tops/baseline.json"')" >> "$GITHUB_OUTPUT"
+      # The record is provisional until a scheduled or dispatched run of this
+      # workflow on main has passed at a commit whose record this one adds nothing
+      # to: every survivors entry is there at least as high, with every regressions
+      # record of the kind. So a record that a write raised, a re-recording
+      # included, is checked again, and one whose counts only fell is not. A
+      # lookup that fails fails the run: an unknown history is not a passed one.
+      - name: is the survivors record provisional
+        id: first
+        if: steps.mode.outputs.mode == 'gate'
+        env:
+          BASELINE: ${{ steps.status.outputs.path }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          holds() { git show "$1:./$BASELINE" 2>/dev/null >"$2" && jq -e '.ledger | has("survivors")' "$2" >/dev/null; }
+          covers() {
+            jq -n -e --slurpfile now "$work/head.json" --slurpfile ran "$work/run.json" '
+              def raises: [(.regressions // [])[] | select(.kind == "survivors") | [.key, .reason, .owner]];
+              $now[0] as $n | $ran[0] as $t
+              | ($n.ledger.survivors // {} | to_entries | all(.value <= ($t.ledger.survivors[.key] // 0)))
+                and (($n | raises) - ($t | raises) | length == 0)' >/dev/null
+          }
+          first=false
+          if holds HEAD "$work/head.json"; then
+            first=true
+            runs="$(gh api "repos/$GH_REPO/actions/workflows/go-tops-deep.yml/runs?branch=main&status=success&per_page=100" --jq '.workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch") | .head_sha')"
+            for sha in $runs; do
+              git cat-file -e "$sha^{commit}"
+              if holds "$sha" "$work/run.json" && covers; then first=false; break; fi
+            done
+          fi
+          echo "first=$first" >> "$GITHUB_OUTPUT"
+
+  mutation:
+    name: mutation shard ${{ matrix.shard }}
+    needs: plan
+    if: needs.plan.outputs.mode != 'none'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        # Add numbers when a shard no longer fits the six hours of a hosted job:
+        # [1, 2, 3]. The assignment depends on the tree and the shard count only.
+        shard: [1]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.4"
+          cache-dependency-path: |
+            go.sum
+            tools/go.sum
+      - name: install golangci-lint v2.15.0
+        env:
+          VERSION: "2.15.0"
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/golangci-lint.tar.gz"
+          curl --fail --silent --show-error --location --output "$archive" \
+            "https://github.com/golangci/golangci-lint/releases/download/v$VERSION/golangci-lint-$VERSION-linux-amd64.tar.gz"
+          echo "9b7fe6a6bf6334b98decf8d86b11415ea7889afdabdd1959fdce23af2a9ebcea  $archive" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/golangci-lint"
+          tar -xzf "$archive" --strip-components=1 -C "$RUNNER_TEMP/golangci-lint"
+          echo "$RUNNER_TEMP/golangci-lint" >> "$GITHUB_PATH"
+      # With the mutation gate off the command says why, runs no mutant and writes
+      # no result, so there is none to upload.
+      - name: run this shard of the mutation
+        id: shard
+        run: |
+          set -euo pipefail
+          go tool -modfile=tools/go.mod gotops mutation-shard --shard ${{ matrix.shard }}/${{ strategy.job-total }}
+          written=false
+          for result in .go-tops/mutation-shard-*.json; do
+            if [ -f "$result" ]; then written=true; fi
+          done
+          echo "written=$written" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.shard.outputs.written == 'true'
+        with:
+          name: go-tops-shard-${{ matrix.shard }}
+          path: .go-tops/mutation-shard-*.json
+          include-hidden-files: true
+          if-no-files-found: error
+
+  gate:
+    name: deep gate
+    needs: [plan, mutation]
+    if: needs.plan.outputs.mode == 'gate'
+    runs-on: ubuntu-latest
+    # The stress layer passes its own -timeout, 60m by default, to go test.
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.4"
+          cache-dependency-path: |
+            go.sum
+            tools/go.sum
+      - name: install golangci-lint v2.15.0
+        env:
+          VERSION: "2.15.0"
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/golangci-lint.tar.gz"
+          curl --fail --silent --show-error --location --output "$archive" \
+            "https://github.com/golangci/golangci-lint/releases/download/v$VERSION/golangci-lint-$VERSION-linux-amd64.tar.gz"
+          echo "9b7fe6a6bf6334b98decf8d86b11415ea7889afdabdd1959fdce23af2a9ebcea  $archive" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/golangci-lint"
+          tar -xzf "$archive" --strip-components=1 -C "$RUNNER_TEMP/golangci-lint"
+          echo "$RUNNER_TEMP/golangci-lint" >> "$GITHUB_PATH"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: go-tops-shard-*
+          path: .go-tops/shards
+      - name: gate --max-tier 2
+        env:
+          FIRST: ${{ needs.plan.outputs.first }}
+        run: |
+          set -euo pipefail
+          args=(--max-tier 2 --mutation-shards .go-tops/shards)
+          case "$FIRST" in
+            true) args+=(--first-record survivors) ;;
+            false) ;;
+            *) echo "::error::the plan did not say whether the survivors record is provisional"; exit 1 ;;
+          esac
+          go tool -modfile=tools/go.mod gotops gate "${args[@]}"
+      # An advisory run exits 0 whatever it found, so the report is read too.
+      - name: judge the deep gate
+        run: |
+          set -euo pipefail
+          jq -e '
+            .summary.outcome == "pass" and .summary.enforced == true
+            and .layer_counts.ran == .layer_counts.enabled_in_range
+            and (.enforce != "ratchet" or .ratchet.outcome == "pass")
+          ' .go-tops/report.json >/dev/null || { echo "::error::the deep gate report is not a pass"; exit 1; }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: go-tops-deep
+          path: |
+            .go-tops/
+            !.go-tops/bin/
+            !.go-tops/baseline.json
+          include-hidden-files: true
+          if-no-files-found: warn
+
+  platforms:
+    name: tests (${{ matrix.os }}, cgo off)
+    needs: plan
+    if: needs.plan.outputs.mode == 'gate'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.4"
+      - name: test with cgo off
+        env:
+          CGO_ENABLED: "0"
+        run: go test ./...
+
+  cross:
+    name: cross builds
+    needs: plan
+    if: needs.plan.outputs.mode == 'gate'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.4"
+      # Compiled only: nothing built for another platform is run.
+      - name: compile linux/arm64 and darwin/amd64
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          set -euo pipefail
+          for platform in linux/arm64 darwin/amd64; do
+            GOOS="$(dirname "$platform")" GOARCH="$(basename "$platform")" go build ./...
+            GOOS="$(dirname "$platform")" GOARCH="$(basename "$platform")" go test -c -o /dev/null ./...
+          done
+
+  # The recording run of a pull request (record) and the dispatched writes
+  # (lower, raise). Each writes on this ledger build and uploads the baseline.
+  survivors:
+    name: write the survivors kind
+    needs: [plan, mutation]
+    if: needs.plan.outputs.mode == 'record' || needs.plan.outputs.mode == 'lower' || needs.plan.outputs.mode == 'raise'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.4"
+          cache-dependency-path: |
+            go.sum
+            tools/go.sum
+      # A first record with no baseline also measures judged_laws, which runs the
+      # tier 1 layers.
+      - name: install golangci-lint v2.15.0
+        env:
+          VERSION: "2.15.0"
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/golangci-lint.tar.gz"
+          curl --fail --silent --show-error --location --output "$archive" \
+            "https://github.com/golangci/golangci-lint/releases/download/v$VERSION/golangci-lint-$VERSION-linux-amd64.tar.gz"
+          echo "9b7fe6a6bf6334b98decf8d86b11415ea7889afdabdd1959fdce23af2a9ebcea  $archive" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/golangci-lint"
+          tar -xzf "$archive" --strip-components=1 -C "$RUNNER_TEMP/golangci-lint"
+          echo "$RUNNER_TEMP/golangci-lint" >> "$GITHUB_PATH"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: go-tops-shard-*
+          path: .go-tops/shards
+      - name: baseline --kind survivors
+        env:
+          MODE: ${{ needs.plan.outputs.mode }}
+          INPUT_REASON: ${{ inputs.reason }}
+          INPUT_OWNER: ${{ inputs.owner }}
+        run: |
+          set -euo pipefail
+          args=(--kind survivors --mutation-shards .go-tops/shards)
+          case "$MODE" in
+            record) args+=(--init) ;;
+            raise) args+=(--accept-regression --reason "$INPUT_REASON" --owner "$INPUT_OWNER") ;;
+            lower) ;;
+            *) echo "::error::unknown mode $MODE"; exit 1 ;;
+          esac
+          go tool -modfile=tools/go.mod gotops baseline "${args[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: go-tops-baseline
+          path: .go-tops/baseline.json
+          include-hidden-files: true
+          if-no-files-found: error
+      - name: the record is written, not committed
+        if: needs.plan.outputs.mode == 'record'
+        run: |
+          echo "::error::download go-tops-baseline, commit .go-tops/baseline.json unchanged to this pull request and push. The run fails until that file is committed."
+          exit 1

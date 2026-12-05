@@ -1,5 +1,5 @@
 # Go-TOPS configuration (GO_TOPS.md §9), written by gotops init.
-protocol: "0.4.7"
+protocol: "0.5.0"
 version: "0.1.0"
 module: github.com/Hedronite/simplex
 class: binary-service
@@ -33,9 +33,17 @@ gates:
     ledger: .go-tops/survivors.yaml
 
 layers:
-  fuzz:   { enabled: false, reason: "tier 2 layers land at M6", targets: [] }
-  stress: { enabled: false, reason: "tier 2 layers land at M6" }
-  bench:  { enabled: false, reason: "tier 2 layers land at M6", regression_pct: 5 }
+  fuzz:
+    enabled: true
+    targets:
+      - ./internal/config:FuzzLoadConfig
+      - ./internal/config:FuzzValidateRefs
+      - ./internal/overlay:FuzzLoadOverlay
+      - ./internal/tailscale:FuzzDecodeStatus
+    timed: { duration: 2m }
+  stress: { enabled: true, count: 10, timeout: 60m }
+  allocs: { enabled: false, reason: "no per-benchmark budget is declared; TestAllocationsPerCheck holds the allocation ceilings in the tests layer" }
+  bench:  { enabled: false, reason: "no benchmark host is named, and time per op gates only on a named host", regression_pct: 5 }
 
 laws:
   ack_ledger: .go-tops/acks.yaml
