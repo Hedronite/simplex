@@ -2,14 +2,20 @@ name: go-tops
 
 # The Go-TOPS drop-in (GO_TOPS.md §11): one job. On a push or a pull request each
 # leg runs the gate and judges it (ruling C9: until the required laws are judged,
-# the gate exits 1 on them alone, and that is a pass). When the workflow is
-# dispatched by hand, only the ubuntu leg acts: it is the ledger leg, and it writes
-# or refreshes the ledger instead of running the gate (GO_TOPS.md §6.7). Every
-# action is pinned by commit SHA (the comment names the release), and the job only
-# reads.
+# the gate exits 1 on them alone, and that is a pass). The ubuntu leg is the ledger
+# leg: on a pull request it writes the first ledger when there is none, and, on one
+# labeled protocol-change, the rows of newly judged laws; each fails the run until
+# the file is committed. When the workflow is dispatched by hand, only the ubuntu
+# leg acts, and it writes or refreshes the ledger instead of running the gate
+# (GO_TOPS.md §6.7). The survivors record has jobs of its own in
+# go-tops-deep.yml. Every action is pinned by commit SHA (the comment names the
+# release), and the job only reads.
 
 on:
+  # Labeling starts a run: a label added after the push would otherwise start none,
+  # and a rerun replays the old event with the old labels.
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   push:
     branches: [main]
   workflow_dispatch:
@@ -22,6 +28,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: go-tops-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -94,11 +101,16 @@ jobs:
       # workflow is on that branch, so the ubuntu leg, the ledger leg, writes the first
       # ledger on a pull request. `baseline --status` prints one JSON line and exits 0
       # for first-ledger-due (enforce is ratchet and neither the base nor this tree has a
-      # ledger), 1 for present, deleted or not-ratchet (enforce is advisory or hard), and
-      # 2 with state error when it cannot tell. The
+      # ledger), law-rows-due (enforce is ratchet and this release judges a law the
+      # ledger holds no row for) or survivors-due (the ledger records no survivors kind,
+      # which the deep workflow needs and this one does not), 1 for present, deleted or
+      # not-ratchet (enforce is advisory, or hard with no write due), and 2 with state
+      # error when it cannot tell. The
       # step reads the state from that line and acts only on a code and a state that
       # agree: due writes the ledger on this leg's own build, uploads it as
       # go-tops-baseline and fails the run until that file is committed, unchanged;
+      # laws (the law-rows-due state) does the same with those rows, on a labeled pull
+      # request only;
       # proceed runs the gate and its judge; anything else, a missing or unknown state
       # included, fails the run on the ubuntu leg. The macOS leg asks too, and while a
       # first ledger is due it runs no gate, which would only fail on the missing ledger:
@@ -118,7 +130,8 @@ jobs:
           state="$(printf '%s\n' "$line" | jq -e -r .state 2>/dev/null)" || state=""
           case "$code:$state" in
             0:first-ledger-due) action=due ;;
-            1:present | 1:deleted | 1:not-ratchet) action=proceed ;;
+            0:law-rows-due) action=laws ;;
+            0:survivors-due | 1:present | 1:deleted | 1:not-ratchet) action=proceed ;;
             *) action=stop ;;
           esac
           {
@@ -128,12 +141,12 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           exit 0
       - name: baseline --status could not tell
-        if: matrix.leg == 'ubuntu' && github.event_name == 'pull_request' && steps.status.outputs.action != 'due' && steps.status.outputs.action != 'proceed'
+        if: matrix.leg == 'ubuntu' && github.event_name == 'pull_request' && steps.status.outputs.action != 'due' && steps.status.outputs.action != 'laws' && steps.status.outputs.action != 'proceed'
         env:
           STATUS_CODE: ${{ steps.status.outputs.code }}
           STATUS_STATE: ${{ steps.status.outputs.state }}
         run: |
-          echo "::error::gotops baseline --status exited '$STATUS_CODE' with the state '$STATUS_STATE': it could not tell whether a first ledger is due, so the run fails closed"
+          echo "::error::gotops baseline --status exited '$STATUS_CODE' with the state '$STATUS_STATE': it could not tell whether a ledger write is due, so the run fails closed"
           exit 1
       - name: write the first ledger on the ledger leg
         if: matrix.leg == 'ubuntu' && steps.status.outputs.action == 'due'
@@ -158,11 +171,53 @@ jobs:
         run: |
           echo "::error::this repository has no ledger. The ledger leg wrote one and uploaded it as the go-tops-baseline artifact of this run: download it, commit .go-tops/baseline.json unchanged and push. The run fails until that file is committed."
           exit 1
+      # Law rows (GO_TOPS.md section 11). The write records the rows of the newly
+      # judged laws and changes nothing else. The reason is the pull request's title
+      # and the owner is the one CODEOWNERS names for the ledger; both reach the
+      # command through variables, never spliced into the script.
+      - name: write the newly judged law rows on the ledger leg
+        if: matrix.leg == 'ubuntu' && steps.status.outputs.action == 'laws'
+        env:
+          GOTOOLCHAIN: local
+          LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$LABELS" | jq -e 'index("protocol-change") != null' >/dev/null; then
+            echo "::error::this release judges laws the ledger holds no row for: label this pull request protocol-change so that the ubuntu leg records their rows (GO_TOPS.md section 11)"
+            exit 1
+          fi
+          OWNER="$(awk '$1 == "/.go-tops/" || $1 == ".go-tops/" { owner = $2 } END { print owner }' .github/CODEOWNERS)"
+          if [ -z "$OWNER" ]; then
+            echo "::error::.github/CODEOWNERS names no owner for /.go-tops/, which each law row records"
+            exit 1
+          fi
+          if ! go tool -modfile=tools/go.mod gotops baseline --accept-regression --new-laws --reason "$PR_TITLE" --owner "$OWNER"; then
+            echo "::error::no law row was recorded: the log above says why. The reason is this pull request's title, of three words or more."
+            exit 1
+          fi
+      - name: upload the law rows as go-tops-baseline
+        if: matrix.leg == 'ubuntu' && steps.status.outputs.action == 'laws'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: go-tops-baseline
+          path: .go-tops/baseline.json
+          include-hidden-files: true
+          if-no-files-found: error
+      - name: law rows are due, and the ubuntu leg writes them
+        if: matrix.leg == 'macos' && steps.status.outputs.action == 'laws'
+        run: |
+          echo "::notice::the ledger holds no row for a newly judged law: the ubuntu leg records the rows and fails the run until they are committed, so this leg runs no gate"
+      - name: the law rows are written, not committed
+        if: matrix.leg == 'ubuntu' && steps.status.outputs.action == 'laws'
+        run: |
+          echo "::error::the ledger leg recorded the rows of the newly judged laws and uploaded the ledger as the go-tops-baseline artifact of this run: download it, commit .go-tops/baseline.json unchanged to this pull request and push. The run fails until that file is committed."
+          exit 1
       # The gate leg: gotops runs every layer. The step records the exit code and
       # does not fail on it; the next step judges it (ruling C9).
       - name: gate
         id: gate
-        if: matrix.leg != 'floor' && github.event_name != 'workflow_dispatch' && steps.status.outputs.action != 'due'
+        if: matrix.leg != 'floor' && github.event_name != 'workflow_dispatch' && steps.status.outputs.action != 'due' && steps.status.outputs.action != 'laws'
         env:
           GOTOOLCHAIN: local
         run: |
@@ -189,7 +244,7 @@ jobs:
       # code (a step before the gate failed), a missing report, a report that is not
       # JSON and a missing field are failures.
       - name: judge the gate (ruling C9) and the ratchet on the ledger leg
-        if: always() && matrix.leg != 'floor' && github.event_name != 'workflow_dispatch' && steps.status.outputs.action != 'due'
+        if: always() && matrix.leg != 'floor' && github.event_name != 'workflow_dispatch' && steps.status.outputs.action != 'due' && steps.status.outputs.action != 'laws'
         env:
           GATE_EXIT: ${{ steps.gate.outputs.code }}
           LEG: ${{ matrix.leg }}
@@ -288,10 +343,11 @@ jobs:
       # on the ledger leg's build: the ubuntu runner and toolchain of the gate leg,
       # with the pinned golangci-lint installed above, because the feeding layers
       # read its output. Download the artifact and commit .go-tops/baseline.json.
-      # init refuses when a ledger exists; refresh only lowers entries.
-      # --accept-regression is not run here: raise or add an entry by hand, on the
-      # ledger leg's build (GO_TOPS.md item 6). The input picks a step; it is never
-      # put into a command.
+      # init refuses when a ledger exists; refresh only lowers entries. A dispatch
+      # runs no --accept-regression: the pull request's run records new law rows
+      # above, and any other raise or added entry is made by hand, on the ledger
+      # leg's build (GO-TOPS.md item 6). The input picks a step; it is never put
+      # into a command.
       - name: write the first ledger
         if: github.event_name == 'workflow_dispatch' && matrix.leg == 'ubuntu' && inputs.mode == 'init'
         env:

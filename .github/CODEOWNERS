@@ -8,3 +8,4 @@
 /.go-tops/                       @VirtualMachinist
 /tools/                          @VirtualMachinist
 /.github/workflows/go-tops.yml   @VirtualMachinist
+/.github/workflows/go-tops-deep.yml @VirtualMachinist
