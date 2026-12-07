@@ -1,0 +1,61 @@
+name: go-tops-release
+
+# The release gate (GO_TOPS.md §11): a pushed SemVer tag runs the Tier 3
+# layers before anything is published. This workflow never creates a tag, a
+# GitHub Release or a Homebrew tap push; a human cuts the tag.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: go-tops-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.4"
+          cache-dependency-path: |
+            go.sum
+            tools/go.sum
+      - name: install golangci-lint 2.15.0
+        env:
+          VERSION: "2.15.0"
+          SHA256: "9b7fe6a6bf6334b98decf8d86b11415ea7889afdabdd1959fdce23af2a9ebcea"
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/golangci-lint.tar.gz"
+          curl --fail --silent --show-error --location --output "$archive" \
+            "https://github.com/golangci/golangci-lint/releases/download/v$VERSION/golangci-lint-$VERSION-linux-amd64.tar.gz"
+          echo "$SHA256  $archive" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/golangci-lint"
+          tar -xzf "$archive" --strip-components=1 -C "$RUNNER_TEMP/golangci-lint"
+          echo "$RUNNER_TEMP/golangci-lint" >> "$GITHUB_PATH"
+      - name: Tier 3 gate
+        env:
+          CGO_ENABLED: "1"
+          GOTOOLCHAIN: local
+        run: go tool -modfile=tools/go.mod gotops gate --max-tier 3
+      - name: upload the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4.6.2
+        with:
+          name: go-tops-release
+          path: |
+            .go-tops/report.json
+            .go-tops/release/
+          if-no-files-found: warn

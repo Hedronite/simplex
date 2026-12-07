@@ -1,7 +1,7 @@
 cloud.google.com/go v0.26.0/go.mod h1:aQUYkXzVsufM+DwF1aE+0xfcU+56JwCaLick0ClmMTw=
 github.com/BurntSushi/toml v0.3.1/go.mod h1:xHWCNGjB5oqiDr8zfno3MHue2Ht5sIBksp03qcyfWMU=
-github.com/Hedronite/go-tops v0.0.0-20261205153101-9ae2824f9303 h1:E2vdufjOFZCCN2/xYQxsLVjEFLE4IspCeuMyrc81KUc=
-github.com/Hedronite/go-tops v0.0.0-20261205153101-9ae2824f9303/go.mod h1:NOAmdKwwriYGcNEG1GeSw47zGxVyIlmUJ1vfW/qLwdg=
+github.com/Hedronite/go-tops v0.0.0-20261207162932-0b4c15b50e3f h1:tHXU7DEaL1JH/T1tOz+UHcb05Qf+L9Ckz6yNvgthy28=
+github.com/Hedronite/go-tops v0.0.0-20261207162932-0b4c15b50e3f/go.mod h1:NOAmdKwwriYGcNEG1GeSw47zGxVyIlmUJ1vfW/qLwdg=
 github.com/aclements/go-moremath v0.0.0-20210112150236-f10218a38794 h1:xlwdaKcTNVW4PtpQb8aKA4Pjy0CdJHEqvFbAnvR5m2g=
 github.com/aclements/go-moremath v0.0.0-20210112150236-f10218a38794/go.mod h1:7e+I0LQFUI9AXWxOfsQROs9xPhoJtbsyWcjJqDd4KPY=
 github.com/bitfield/gotestdox v0.2.2 h1:x6RcPAbBbErKLnapz1QeAlf3ospg8efBsedU93CDsnE=
