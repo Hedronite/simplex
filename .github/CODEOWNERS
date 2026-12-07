@@ -9,3 +9,4 @@
 /tools/                          @VirtualMachinist
 /.github/workflows/go-tops.yml   @VirtualMachinist
 /.github/workflows/go-tops-deep.yml @VirtualMachinist
+/.github/workflows/go-tops-release.yml @VirtualMachinist
