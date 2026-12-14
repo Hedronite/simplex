@@ -4,6 +4,14 @@ All notable changes to Simplex are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); the project does not yet
 consider 1.0.0 reached, so breaking changes are called out explicitly.
 
+## [Unreleased]
+
+### Security
+
+- The Go toolchain is bumped to 1.27.5 for the standard library `net/http`,
+  `net/http/httputil` and `encoding/json/v2` security fixes (`GO-2026-7038`,
+  `GO-2026-7049`, `GO-2026-7051`, `GO-2026-7052`).
+
 ## [0.1.2]
 
 A consumer that validates documents or configs against a pinned copy of the
