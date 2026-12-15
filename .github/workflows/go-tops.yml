@@ -43,8 +43,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { leg: ubuntu, os: ubuntu-latest, go: "1.27.4", lint_platform: linux-amd64 }
-          - { leg: macos, os: macos-latest, go: "1.27.4", lint_platform: darwin-arm64 }
+          - { leg: ubuntu, os: ubuntu-latest, go: "1.27.5", lint_platform: linux-amd64 }
+          - { leg: macos, os: macos-latest, go: "1.27.5", lint_platform: darwin-arm64 }
           - { leg: floor, os: ubuntu-latest, go: "1.27.0" }
     steps:
       # A manual dispatch runs the ubuntu leg only: the other legs skip every step.

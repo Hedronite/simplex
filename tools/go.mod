@@ -1,6 +1,6 @@
 module github.com/Hedronite/simplex/tools
 
-go 1.27.0
+go 1.27.5
 
 tool (
 	github.com/Hedronite/go-tops/cmd/gotops
