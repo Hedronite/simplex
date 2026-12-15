@@ -26,6 +26,7 @@ var schemaFiles = map[string]string{
 	"probe":   "simplex.probe.v0.schema.json",
 	"config":  "simplex.config.v0.schema.json",
 	"overlay": "simplex.overlay.v0.schema.json",
+	"matrix":  "simplex.matrix.v0.schema.json",
 }
 
 func schemaPath(t *testing.T, kind string) string {
@@ -178,7 +179,7 @@ func TestValidDocuments(t *testing.T) {
 			kind = "overlay"
 		}
 		if _, ok := schemaFiles[kind]; !ok {
-			t.Fatalf("%s: file name must start with probe, config or private", entry.Name())
+			t.Fatalf("%s: file name must start with probe, config, matrix or private", entry.Name())
 		}
 		seen++
 		t.Run(entry.Name(), func(t *testing.T) {

@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Hedronite/simplex/schema/simplex.matrix.v0.schema.json",
+  "title": "simplex.matrix/v0",
+  "description": "Deterministic reduction of multi-vantage reachability rows. Hosts and vantages are sorted; findings are sorted by kind, host and vantage.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "quorum", "vantages", "hosts", "findings"],
+  "properties": {
+    "apiVersion": {
+      "const": "simplex.matrix/v0"
+    },
+    "quorum": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Resolved quorum threshold: n/2+1 by default (a strict majority of the vantages, at least one), or an explicit positive policy value."
+    },
+    "vantages": {
+      "type": "array",
+      "uniqueItems": true,
+      "description": "Unique vantage slugs present in the input rows, sorted.",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{0,31}$"
+      }
+    },
+    "hosts": {
+      "type": "array",
+      "description": "One entry per host present in the input rows, sorted by host.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["host", "status", "up", "down", "unknown", "fabrics"],
+        "properties": {
+          "host": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$"
+          },
+          "status": {
+            "enum": ["up", "down", "unknown"],
+            "description": "Per-host quorum verdict across the host's worst observation per vantage."
+          },
+          "up": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "down": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unknown": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "fabrics": {
+            "type": "array",
+            "description": "Per-fabric status, sorted by fabric.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["fabric", "status", "up", "down", "unknown"],
+              "properties": {
+                "fabric": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]{0,31}$"
+                },
+                "status": {
+                  "enum": ["up", "down", "unknown"]
+                },
+                "up": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "down": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "unknown": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "description": "Disagreements and quorum gaps, sorted by kind, host and vantage.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind"],
+        "properties": {
+          "kind": {
+            "enum": ["partition", "quorum_short", "fabric_split", "self_partitioned"]
+          },
+          "host": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$"
+          },
+          "vantage": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$"
+          }
+        }
+      }
+    }
+  }
+}

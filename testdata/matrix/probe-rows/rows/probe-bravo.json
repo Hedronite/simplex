@@ -1,0 +1,8 @@
+{
+  "apiVersion": "simplex.probe/v0",
+  "vantage": {"id": "bravo", "status": "ok"},
+  "checks": [
+    {"host": "spoke", "kind": "ts_reach", "target": ":9100", "result": "down"},
+    {"host": "hub", "kind": "ssh", "target": ":22", "result": "down"}
+  ]
+}

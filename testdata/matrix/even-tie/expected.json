@@ -1,0 +1,1 @@
+{"apiVersion":"simplex.matrix/v0","quorum":3,"vantages":["alpha","bravo","charlie","delta"],"hosts":[{"host":"spoke","status":"unknown","up":2,"down":2,"unknown":0,"fabrics":[{"fabric":"mesh","status":"unknown","up":2,"down":2,"unknown":0}]}],"findings":[{"kind":"partition","host":"spoke"},{"kind":"quorum_short","host":"spoke"}]}

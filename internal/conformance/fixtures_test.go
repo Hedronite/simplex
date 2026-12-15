@@ -290,6 +290,10 @@ func TestFixtures(t *testing.T) {
 		if !entry.IsDir() {
 			continue
 		}
+		if entry.Name() == "matrix" {
+			// Matrix goldens have their own directory layout and CLI tests.
+			continue
+		}
 		cases++
 		t.Run(entry.Name(), func(t *testing.T) {
 			dir := filepath.Join(root, entry.Name())
