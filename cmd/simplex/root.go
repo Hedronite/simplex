@@ -92,6 +92,8 @@ func newRoot(deps *Deps, stdout, stderr io.Writer) *cobra.Command {
 Commands:
   check     probe every configured check once and report the verdict
   validate  load and check the config and overlay without probing
+  serve     probe on an interval and serve metrics over loopback
+  matrix    reduce multi-vantage reachability rows into a mesh document
   version   print the version
 
 Flags, where they apply: --config, --overlay, --json, --now, --out.
@@ -103,7 +105,7 @@ is the CLI contract.`,
 		Args:          cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 0 {
-				return failure.Config("unknown command %q (try: check, validate, serve, version)", args[0])
+				return failure.Config("unknown command %q (try: check, validate, serve, matrix, version)", args[0])
 			}
 			return cmd.Help()
 		},
@@ -114,7 +116,7 @@ is the CLI contract.`,
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
 		return failure.Config("%s", err.Error())
 	})
-	root.AddCommand(newCheck(deps), newValidate(deps), newServe(deps), newVersion())
+	root.AddCommand(newCheck(deps), newValidate(deps), newServe(deps), newMatrix(), newVersion())
 	return root
 }
 

@@ -245,7 +245,7 @@ S1 tests for `--out`: the temp file is in the target directory; the target is re
 
 ## 12. CLI contract
 
-- Commands: `check`, `validate`, `serve`, `version`. Global flags: `--config`, `--overlay`, `--json`, `--now`, `--out`.
+- Commands: `check`, `validate`, `serve`, `matrix`, `version`. Global flags: `--config`, `--overlay`, `--json`, `--now`, `--out`.
 - `check` prints the table by default; `--json` prints the `simplex.probe/v0` document. Exit codes are identical in both modes.
 - Table columns, in order: `HOST | CHECK | EXPECTED | RESULT | SEVERITY | REASONS`. Reasons are joined with `, ` and truncated to `+N` when the column would overflow. `NO_COLOR` disables color; severity is never carried by color alone.
 - `validate` prints `path[idx].field: message (config line)`, exit `0` with warnings, `3` with errors.
@@ -320,9 +320,19 @@ Three overlay situations, per command:
 - **Logging is by field path only.** A journal line names where a pass failed (for example `config vantage.canaries[0].host`), never a message or a value from a private file. A startup failure prints the same field path and points at `simplex validate`. A path that is not a defined field name, an index or a host slug is dropped.
 - Per-command flags beyond the global ones must not shadow or reparse what a global flag already decides.
 
+### matrix
+
+`simplex matrix --rows DIR` reduces saved multi-vantage rows into one `simplex.matrix/v0` document on stdout. It is an offline replay and golden tool; it writes no file, reads no config and overlay, and takes no other flag.
+
+- **Input.** Every `*.json` file directly in `DIR` is read in lexical order; other entries are ignored. A file is a JSON array of row objects, one row object, or a `simplex.probe/v0` document whose checks become rows (`vantage.id`, check `host`, check `kind` as the fabric, and check `result`). A row is `{vantage, host, fabric, result}`; an omitted fabric is `mesh`.
+- **Normalization.** Vantage, host and fabric are trimmed and lowercased; rows without a vantage or host are dropped; a result other than `up`, `down` or `unknown` becomes `unknown`; duplicate `(vantage, host, fabric)` rows collapse to the worst result, ordered `down` worse than `unknown` worse than `up`. Vantages, hosts and fabrics are sorted.
+- **Quorum and tie.** Each host takes one worst vote per vantage. The default quorum is a strict majority `n/2+1` of the vantages in the rows, at least one; an even-node tie resolves to `unknown`. A fabric status uses the same rule over the rows on that fabric. Host and fabric counts are emitted alongside the verdict.
+- **Findings.** `partition` when a host has both `up` and `down` votes; `quorum_short` when no side reaches quorum; `fabric_split` when a host's fabric verdicts disagree; `self_partitioned` when a vantage votes the opposite of a host's quorum verdict on at least `quorum` hosts. Findings are sorted by kind, host and vantage.
+- **Exit codes.** `0` on success; `3` for a missing `--rows`, an empty directory, or a malformed row or probe file; `4` for an I/O error reading the directory or a file, or writing stdout. The schema is `schema/simplex.matrix.v0.schema.json`.
+
 ## 13. Naming freeze
 
-Frozen at S0: commands `check`, `validate`, `serve`, `version`; flags `--json`, `--now`, `--out`, `--config`, `--overlay`. Frozen at S2: the `serve` flags `--listen`, `--interval`, `--deadline` and `--unsafe-allow-non-loopback`, and the default listen address `127.0.0.1:10081`. Also frozen: schema file names; document and config field names; the check kinds and reason codes above; the `simplex_` metric prefix. Changes after S1 are breaking.
+Frozen at S0: commands `check`, `validate`, `serve`, `version`; flags `--json`, `--now`, `--out`, `--config`, `--overlay`. Frozen at S2: the `serve` flags `--listen`, `--interval`, `--deadline` and `--unsafe-allow-non-loopback`, and the default listen address `127.0.0.1:10081`. Frozen at S3: the `matrix` command, its `--rows` flag, the `simplex.matrix/v0` document and finding kinds. Also frozen: schema file names; document and config field names; the check kinds and reason codes above; the `simplex_` metric prefix. Changes after S1 are breaking.
 
 ## 14. Public-tree scrub
 

@@ -1,0 +1,5 @@
+[
+  {"vantage": "alpha", "host": "hub", "result": "up"},
+  {"vantage": "bravo", "host": "hub", "result": "unknown"},
+  {"vantage": "charlie", "host": "hub", "result": "unknown"}
+]

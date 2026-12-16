@@ -1,0 +1,1 @@
+{"apiVersion":"simplex.matrix/v0","quorum":2,"vantages":["alpha","bravo","charlie"],"hosts":[{"host":"hub","status":"unknown","up":1,"down":0,"unknown":2,"fabrics":[{"fabric":"mesh","status":"unknown","up":1,"down":0,"unknown":2}]}],"findings":[{"kind":"quorum_short","host":"hub"}]}

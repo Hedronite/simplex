@@ -1,0 +1,6 @@
+[
+  {"vantage": "alpha", "host": "spoke", "result": "up"},
+  {"vantage": "bravo", "host": "spoke", "result": "up"},
+  {"vantage": "charlie", "host": "spoke", "result": "down"},
+  {"vantage": "delta", "host": "spoke", "result": "down"}
+]

@@ -156,6 +156,11 @@ func TestFixturesReproduceThroughCheck(t *testing.T) {
 	}
 	for _, dir := range dirs {
 		name := filepath.Base(dir)
+		if name == "matrix" {
+			// Matrix boundary goldens live under testdata/matrix and are
+			// covered by the matrix command tests.
+			continue
+		}
 		t.Run(name, func(t *testing.T) {
 			wantCode, err := strconv.Atoi(strings.TrimSpace(string(readFile(t, filepath.Join(dir, "exit")))))
 			if err != nil {

@@ -74,7 +74,7 @@ func TestRootHelpListsCommands(t *testing.T) {
 	if r.code != exitcode.Green {
 		t.Fatalf("exit %d, want 0", r.code)
 	}
-	for _, want := range []string{"check", "validate", "version", "--config", "--json", "--now", "--out", "--overlay", "0 GREEN", "5 vantage blind"} {
+	for _, want := range []string{"check", "validate", "serve", "matrix", "version", "--config", "--json", "--now", "--out", "--overlay", "0 GREEN", "5 vantage blind"} {
 		if !strings.Contains(r.stdout, want) {
 			t.Fatalf("root help is missing %q:\n%s", want, r.stdout)
 		}
@@ -95,7 +95,7 @@ func TestHelpCommandListsCommands(t *testing.T) {
 }
 
 func TestCommandHelpFitsOneScreen(t *testing.T) {
-	for _, cmd := range []string{"check", "validate", "version"} {
+	for _, cmd := range []string{"check", "validate", "matrix", "version"} {
 		r := invoke(t, upDeps(), cmd, "--help")
 		if r.code != exitcode.Green {
 			t.Fatalf("%s --help exit %d, want 0", cmd, r.code)
@@ -112,6 +112,10 @@ func TestCommandHelpFitsOneScreen(t *testing.T) {
 		case "validate":
 			if !strings.Contains(r.stdout, "3") || !strings.Contains(r.stdout, "--json") {
 				t.Fatalf("validate help misses exit codes or flags:\n%s", r.stdout)
+			}
+		case "matrix":
+			if !strings.Contains(r.stdout, "--rows") || !strings.Contains(r.stdout, "writes no file") {
+				t.Fatalf("matrix help misses flags or output behavior:\n%s", r.stdout)
 			}
 		}
 	}

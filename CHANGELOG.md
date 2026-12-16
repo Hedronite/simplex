@@ -6,6 +6,21 @@ consider 1.0.0 reached, so breaking changes are called out explicitly.
 
 ## [Unreleased]
 
+### Added
+
+- A public, pure standard-library package `github.com/Hedronite/simplex/matrix`
+  exposes `Reduce(rows []Row, p Policy) Mesh`. It normalizes saved reachability
+  rows, resolves per-host quorum with `n/2+1` and an even-node tie rule,
+  reports per-fabric status, and emits sorted `partition`, `quorum_short`,
+  `fabric_split` and `self_partitioned` findings. It has no clock, I/O,
+  goroutines or internal imports, so an external consumer can pass parsed
+  rows directly.
+- The `simplex.matrix/v0` JSON Schema, closed at every level, registered in
+  the conformance suite with a valid fixture and rejection cases.
+- `simplex matrix --rows DIR` reduces saved row arrays, single rows or probe
+  documents offline to the `simplex.matrix/v0` document on stdout, with
+  boundary goldens under `testdata/matrix/`.
+
 ### Security
 
 - The Go toolchain is bumped to 1.27.5 for the standard library `net/http`,

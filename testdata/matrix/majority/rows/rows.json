@@ -1,0 +1,5 @@
+[
+  {"vantage": "alpha", "host": "edge", "fabric": "mesh", "result": "up"},
+  {"vantage": "bravo", "host": "edge", "fabric": "mesh", "result": "up"},
+  {"vantage": "charlie", "host": "edge", "fabric": "lan", "result": "down"}
+]

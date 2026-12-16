@@ -1,0 +1,1 @@
+{"apiVersion":"simplex.matrix/v0","quorum":2,"vantages":["alpha","bravo","charlie"],"hosts":[{"host":"edge","status":"up","up":2,"down":1,"unknown":0,"fabrics":[{"fabric":"lan","status":"down","up":0,"down":1,"unknown":0},{"fabric":"mesh","status":"up","up":2,"down":0,"unknown":0}]}],"findings":[{"kind":"fabric_split","host":"edge"},{"kind":"partition","host":"edge"}]}
