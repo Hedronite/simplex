@@ -45,14 +45,30 @@ jobs:
           mkdir -p "$RUNNER_TEMP/golangci-lint"
           tar -xzf "$archive" --strip-components=1 -C "$RUNNER_TEMP/golangci-lint"
           echo "$RUNNER_TEMP/golangci-lint" >> "$GITHUB_PATH"
-      - name: Tier 3 gate
+      # Tier 1 runs as CI, so a partial range is refused. Then the four
+      # release layers run one at a time: a bare --max-tier 3 would also run
+      # the whole-module Tier 2 mutation layer. CI is cleared only for those
+      # selective invocations, whose expected range is partial.
+      - name: tier 1 gate
         env:
           CGO_ENABLED: "1"
           GOTOOLCHAIN: local
-        run: go tool -modfile=tools/go.mod gotops gate --max-tier 3
+        run: |
+          set -euo pipefail
+          go tool -modfile=tools/go.mod gotops gate --max-tier 1
+      - name: release layers
+        env:
+          CGO_ENABLED: "1"
+          GOTOOLCHAIN: local
+          CI: "false"
+        run: |
+          set -euo pipefail
+          for layer in reproducible binary-vuln api-compat sbom-sig; do
+            go tool -modfile=tools/go.mod gotops gate --max-tier 3 --only "${layer}"
+          done
       - name: upload the report
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: go-tops-release
           path: |
