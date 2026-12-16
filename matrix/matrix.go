@@ -228,20 +228,21 @@ func majority(n int, p Policy) int {
 	return n/2 + 1
 }
 
-// verdict decides a status from up and down counts against threshold q. When
-// up and down tie and both reach q, the policy's even-node tie rule decides.
+// verdict decides a status from up and down counts against threshold q. A
+// side must reach the threshold and lead the other side. When up and down tie
+// and both reach q, the policy's even-node tie rule decides.
 func verdict(up, down, q int, p Policy) string {
-	if up >= q && down >= q && up == down {
+	if up >= q && up > down {
+		return ResultUp
+	}
+	if down >= q && down > up {
+		return ResultDown
+	}
+	if up >= q && up == down {
 		if p.EvenTie == ResultUp || p.EvenTie == ResultDown {
 			return p.EvenTie
 		}
 		return ResultUnknown
-	}
-	if up >= q {
-		return ResultUp
-	}
-	if down >= q {
-		return ResultDown
 	}
 	return ResultUnknown
 }

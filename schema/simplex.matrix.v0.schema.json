@@ -62,7 +62,7 @@
               "properties": {
                 "fabric": {
                   "type": "string",
-                  "pattern": "^[a-z][a-z0-9-]{0,31}$"
+                  "pattern": "^[a-z][a-z0-9_-]{0,31}$"
                 },
                 "status": {
                   "enum": ["up", "down", "unknown"]

@@ -2,6 +2,8 @@ package conformance
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
@@ -63,6 +65,34 @@ func TestReduceOutputValidatesAgainstMatrixSchema(t *testing.T) {
 	}
 	if err := compileSchema(t, "matrix").Validate(doc); err != nil {
 		t.Fatalf("Reduce output rejected by the matrix schema: %v\n%s", err, raw)
+	}
+}
+
+// Every boundary golden under testdata/matrix must validate against the
+// matrix schema, including fabrics named after probe check kinds.
+func TestMatrixGoldenDocumentsValidate(t *testing.T) {
+	root := filepath.Join("..", "..", "testdata", "matrix")
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatalf("read matrix goldens: %v", err)
+	}
+	sch := compileSchema(t, "matrix")
+	seen := 0
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		seen++
+		t.Run(entry.Name(), func(t *testing.T) {
+			path := filepath.Join(root, entry.Name(), "expected.json")
+			doc := readJSONFile(t, path)
+			if err := sch.Validate(doc); err != nil {
+				t.Fatalf("%s rejected by the matrix schema: %v", path, err)
+			}
+		})
+	}
+	if seen == 0 {
+		t.Fatal("testdata/matrix holds no golden cases")
 	}
 }
 

@@ -85,6 +85,12 @@ func TestVerdict(t *testing.T) {
 		{1, 1, 1, Policy{EvenTie: ResultDown}, ResultDown},
 		{1, 1, 1, Policy{EvenTie: "bogus"}, ResultUnknown},
 		{2, 1, 1, Policy{EvenTie: ResultUp}, ResultUp},
+		{1, 2, 1, Policy{}, ResultDown},
+		{1, 2, 1, Policy{EvenTie: ResultUp}, ResultDown},
+		{2, 1, 1, Policy{EvenTie: ResultDown}, ResultUp},
+		{1, 1, 2, Policy{EvenTie: ResultUp}, ResultUnknown},
+		{1, 1, 2, Policy{EvenTie: ResultDown}, ResultUnknown},
+		{0, 0, 1, Policy{EvenTie: ResultUp}, ResultUnknown},
 	}
 	for _, tc := range cases {
 		if got := verdict(tc.up, tc.down, tc.q, tc.p); got != tc.want {
@@ -280,6 +286,17 @@ func TestHostEntry(t *testing.T) {
 	if want := []Finding{{Kind: FindingPartition, Host: "spoke"}}; !reflect.DeepEqual(findings, want) {
 		t.Fatalf("tie resolved findings = %+v, want %+v", findings, want)
 	}
+
+	// Fabric majority counts up, down and unknown together: with four votes
+	// the threshold is three and a 2-1-1 split stays unknown.
+	mixedVotes := map[string]string{
+		"alpha": ResultUp, "bravo": ResultUp, "charlie": ResultDown, "delta": ResultUnknown,
+	}
+	h, _ = hostEntry("hub", mixedVotes, map[string][3]int{"mesh": {2, 1, 1}}, 3, Policy{})
+	if len(h.Fabrics) != 1 || h.Fabrics[0].Status != ResultUnknown ||
+		h.Fabrics[0].Up != 2 || h.Fabrics[0].Down != 1 || h.Fabrics[0].Unknown != 1 {
+		t.Fatalf("mixed fabric = %+v", h.Fabrics)
+	}
 }
 
 func TestSelfPartitioned(t *testing.T) {
@@ -436,9 +453,9 @@ func TestReduceSortsFindingsAndIsDeterministic(t *testing.T) {
 func TestReduceSortsSelfPartitionedVantages(t *testing.T) {
 	rows := []Row{
 		{Vantage: "alpha", Host: "edge", Result: ResultUp},
-		{Vantage: "alpha", Host: "spoke", Result: ResultUp},
+		{Vantage: "alpha", Host: "spoke", Result: ResultDown},
 		{Vantage: "bravo", Host: "edge", Result: ResultDown},
-		{Vantage: "bravo", Host: "spoke", Result: ResultDown},
+		{Vantage: "bravo", Host: "spoke", Result: ResultUp},
 		{Vantage: "charlie", Host: "edge", Result: ResultDown},
 		{Vantage: "charlie", Host: "spoke", Result: ResultDown},
 	}
@@ -446,11 +463,16 @@ func TestReduceSortsSelfPartitionedVantages(t *testing.T) {
 	if mesh.Quorum != 1 {
 		t.Fatalf("quorum = %d, want 1", mesh.Quorum)
 	}
+	for _, h := range mesh.Hosts {
+		if h.Status != ResultDown || h.Up != 1 || h.Down != 2 {
+			t.Fatalf("host %s = %+v, want down with 1 up and 2 down", h.Host, h)
+		}
+	}
 	want := []Finding{
 		{Kind: FindingPartition, Host: "edge"},
 		{Kind: FindingPartition, Host: "spoke"},
+		{Kind: FindingSelfPartitioned, Vantage: "alpha"},
 		{Kind: FindingSelfPartitioned, Vantage: "bravo"},
-		{Kind: FindingSelfPartitioned, Vantage: "charlie"},
 	}
 	if !reflect.DeepEqual(mesh.Findings, want) {
 		t.Fatalf("findings:\n got  %+v\n want %+v", mesh.Findings, want)
