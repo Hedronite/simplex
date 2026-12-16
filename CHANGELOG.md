@@ -4,7 +4,7 @@ All notable changes to Simplex are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); the project does not yet
 consider 1.0.0 reached, so breaking changes are called out explicitly.
 
-## [Unreleased]
+## [0.2.0]
 
 ### Added
 
@@ -104,6 +104,7 @@ its document and metrics contracts, the CLI, and the release tooling.
   and is scrubbed in CI.
 - Loopback-only listeners by default; port 18080 is never dialed.
 
+[0.2.0]: https://github.com/Hedronite/simplex/releases/tag/v0.2.0
 [0.1.2]: https://github.com/Hedronite/simplex/releases/tag/v0.1.2
 [0.1.1]: https://github.com/Hedronite/simplex/releases/tag/v0.1.1
 [0.1.0]: https://github.com/Hedronite/simplex/releases/tag/v0.1.0
