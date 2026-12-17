@@ -1,6 +1,6 @@
 # Pins for the Go toolchain and the downloaded binaries (GO_TOPS.md §10).
 # Written by gotops init from the kit's pins; change it with a reviewed gotops lock --update.
-protocol: "1.0.0"
+protocol: "1.1.0"
 toolchain: go1.27.5
 
 trust:
@@ -22,3 +22,19 @@ binaries:
       darwin/amd64: e04962742507a5f37a4002a7a8b2b549f6864f17807eb5d534d947f6311a051f
       linux/amd64: d9af4564c05beb2f5e130119aec45e5e89d28e5017d558d3ca382659f2427894
       linux/arm64: 14680d7674eb1fed0405446670e15dcffb74e979ef0dcd41f998c088fd6babfb
+  - name: gitleaks
+    version: "8.30.1"
+    url: https://github.com/gitleaks/gitleaks/releases/download/v{version}/gitleaks_{version}_{os}_{arch}.tar.gz
+    arch_map:
+      amd64: x64
+    extract: gitleaks
+    sha256:
+      darwin/arm64: b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5
+      darwin/amd64: dfe101a4db2255fc85120ac7f3d25e4342c3c20cf749f2c20a18081af1952709
+      linux/amd64: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+      linux/arm64: e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080
+    executable_sha256:
+      darwin/arm64: ba52fb1bfabbcde42f032afad3d6e0b19dff8ed105229a16e7caa338bbc0e84f
+      darwin/amd64: cee01fea7173f1b779dff188e1c26ecbcb4027d394acc573b23aaf0be260e291
+      linux/amd64: 88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509
+      linux/arm64: 00e91bbe655bd7c47753e8cfe61cb76ea1a5d7e7702fe161ee40102b46b3823b
