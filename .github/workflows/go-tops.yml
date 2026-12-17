@@ -84,6 +84,29 @@ jobs:
           mkdir -p "$RUNNER_TEMP/golangci-lint"
           tar -xzf "$archive" --strip-components=1 -C "$RUNNER_TEMP/golangci-lint"
           echo "$RUNNER_TEMP/golangci-lint" >> "$GITHUB_PATH"
+      # gitleaks is the pinned secrets scanner (GO_TOPS.md section 10). Its archive
+      # is checked against the SHA-256 pinned here, the same value as go-tops.lock
+      # for the platform, and the gate checks the installed executable against the
+      # lock before it runs it.
+      - name: install gitleaks v8.30.1
+        if: matrix.leg != 'floor' && (github.event_name != 'workflow_dispatch' || matrix.leg == 'ubuntu')
+        env:
+          VERSION: "8.30.1"
+          PLATFORM: ${{ matrix.lint_platform }}
+        run: |
+          set -euo pipefail
+          case "$PLATFORM" in
+            linux-amd64)  asset="gitleaks_$VERSION"_"linux_x64.tar.gz"; sha=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb ;;
+            darwin-arm64) asset="gitleaks_$VERSION"_"darwin_arm64.tar.gz"; sha=b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5 ;;
+            *) echo "::error::no pinned hash for $PLATFORM"; exit 1 ;;
+          esac
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl --fail --silent --show-error --location --output "$archive" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v$VERSION/$asset"
+          echo "$sha  $archive" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/gitleaks" gitleaks
+          echo "$RUNNER_TEMP/gitleaks" >> "$GITHUB_PATH"
       # setup-go installs the latest release of the floor language version; this
       # step proves the floor leg runs it and not another toolchain.
       - name: toolchain is the floor release

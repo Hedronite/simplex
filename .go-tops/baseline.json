@@ -11,20 +11,29 @@
     "G-08",
     "G-11",
     "G-12",
+    "G-13",
+    "G-15",
     "G-16",
     "G-17",
     "G-18",
     "G-19",
+    "G-20",
     "G-25",
     "G-26",
+    "G-27",
+    "G-32",
     "G-33",
     "G-34",
+    "G-36",
     "G-37",
     "G-38",
+    "G-39",
     "G-40",
-    "G-42"
+    "G-42",
+    "G-43",
+    "G-44"
   ],
-  "judged_laws": 17,
+  "judged_laws": 26,
   "ledger": {
     "functions": {
       "github.com/Hedronite/simplex/cmd/simplex.runCheck": 11.306818181818182,
@@ -94,6 +103,10 @@
         "internal/probe/tcp.go": 1,
         "internal/tailscale/client_test.go": 6
       },
+      "G-13": {
+        "internal/document/document.go": 1,
+        "internal/failure/failure.go": 1
+      },
       "G-16": {
         "cmd/simplex/check_test.go": 2,
         "cmd/simplex/root.go": 1,
@@ -114,6 +127,9 @@
       "G-19": {
         "internal/probe/http.go": 2,
         "internal/tailscale/client.go": 1
+      },
+      "G-32": {
+        "internal/perf/bench_test.go": 7
       },
       "G-37": {
         "internal/severity/severity_test.go": 1
@@ -150,6 +166,9 @@
     }
   },
   "regressions": [
+    {"from": null, "key": "G-13:internal/document/document.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to gotops v0.2.1 (Protocol 1.1.0)", "to": 1},
+    {"from": null, "key": "G-13:internal/failure/failure.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to gotops v0.2.1 (Protocol 1.1.0)", "to": 1},
+    {"from": null, "key": "G-32:internal/perf/bench_test.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to gotops v0.2.1 (Protocol 1.1.0)", "to": 7},
     {"from": null, "key": "G-42:cmd/simplex/serve.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "Re-pin Go-TOPS to the M6c kit", "to": 2},
     {"from": null, "key": "G-42:internal/probe/probe.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "Re-pin Go-TOPS to the M6c kit", "to": 1}
   ],
