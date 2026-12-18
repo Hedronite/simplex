@@ -10,7 +10,7 @@ tool (
 )
 
 require (
-	github.com/Hedronite/go-tops v0.2.1 // indirect
+	github.com/Hedronite/go-tops v0.3.0 // indirect
 	github.com/aclements/go-moremath v0.0.0-20210112150236-f10218a38794 // indirect
 	github.com/bitfield/gotestdox v0.2.2 // indirect
 	github.com/davecgh/go-spew v1.1.1 // indirect
