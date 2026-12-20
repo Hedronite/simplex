@@ -36,9 +36,10 @@
     "G-43",
     "G-44",
     "G-45",
-    "G-46"
+    "G-46",
+    "G-47"
   ],
-  "judged_laws": 31,
+  "judged_laws": 32,
   "ledger": {
     "functions": {
       "github.com/Hedronite/simplex/cmd/simplex.runCheck": 11.306818181818182,
@@ -146,6 +147,33 @@
       "G-42": {
         "cmd/simplex/serve.go": 2,
         "internal/probe/probe.go": 1
+      },
+      "G-47": {
+        "cmd/simplex/check_test.go": 1,
+        "cmd/simplex/root.go": 1,
+        "cmd/simplex/serve_process_test.go": 1,
+        "cmd/simplex/serve_scrape_test.go": 3,
+        "cmd/simplex/serve_test.go": 2,
+        "cmd/simplex/validate.go": 1,
+        "grafana/dashboard_test.go": 2,
+        "internal/check/check.go": 2,
+        "internal/check/enrich_test.go": 1,
+        "internal/config/config.go": 2,
+        "internal/config/config_test.go": 1,
+        "internal/config/fuzz_test.go": 1,
+        "internal/conformance/conformance_test.go": 2,
+        "internal/conformance/fixtures_test.go": 1,
+        "internal/metrics/metrics.go": 1,
+        "internal/metrics/metrics_test.go": 6,
+        "internal/overlay/loader.go": 3,
+        "internal/overlay/loader_test.go": 1,
+        "internal/perf/synthetic_test.go": 3,
+        "internal/probe/http.go": 1,
+        "internal/probe/synctest_test.go": 1,
+        "internal/probe/tcp.go": 1,
+        "internal/severity/severity_test.go": 1,
+        "internal/table/table_test.go": 1,
+        "internal/treegate/names_test.go": 1
       }
     },
     "packages": {
@@ -181,7 +209,32 @@
     {"from": null, "key": "G-31:internal/perf/pprof_test.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to gotops v0.3.0 / Protocol 1.2.0", "to": 1},
     {"from": null, "key": "G-32:internal/perf/bench_test.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to gotops v0.2.1 (Protocol 1.1.0)", "to": 7},
     {"from": null, "key": "G-42:cmd/simplex/serve.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "Re-pin Go-TOPS to the M6c kit", "to": 2},
-    {"from": null, "key": "G-42:internal/probe/probe.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "Re-pin Go-TOPS to the M6c kit", "to": 1}
+    {"from": null, "key": "G-42:internal/probe/probe.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "Re-pin Go-TOPS to the M6c kit", "to": 1},
+    {"from": null, "key": "G-47:cmd/simplex/check_test.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to v0.4.0 and Protocol 1.3.0", "to": 1},
+    {"from": null, "key": "G-47:cmd/simplex/root.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to v0.4.0 and Protocol 1.3.0", "to": 1},
+    {"from": null, "key": "G-47:cmd/simplex/serve_process_test.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to v0.4.0 and Protocol 1.3.0", "to": 1},
+    {"from": null, "key": "G-47:cmd/simplex/serve_scrape_test.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to v0.4.0 and Protocol 1.3.0", "to": 3},
+    {"from": null, "key": "G-47:cmd/simplex/serve_test.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to v0.4.0 and Protocol 1.3.0", "to": 2},
+    {"from": null, "key": "G-47:cmd/simplex/validate.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to v0.4.0 and Protocol 1.3.0", "to": 1},
+    {"from": null, "key": "G-47:grafana/dashboard_test.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to v0.4.0 and Protocol 1.3.0", "to": 2},
+    {"from": null, "key": "G-47:internal/check/check.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to v0.4.0 and Protocol 1.3.0", "to": 2},
+    {"from": null, "key": "G-47:internal/check/enrich_test.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to v0.4.0 and Protocol 1.3.0", "to": 1},
+    {"from": null, "key": "G-47:internal/config/config.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to v0.4.0 and Protocol 1.3.0", "to": 2},
+    {"from": null, "key": "G-47:internal/config/config_test.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to v0.4.0 and Protocol 1.3.0", "to": 1},
+    {"from": null, "key": "G-47:internal/config/fuzz_test.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to v0.4.0 and Protocol 1.3.0", "to": 1},
+    {"from": null, "key": "G-47:internal/conformance/conformance_test.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to v0.4.0 and Protocol 1.3.0", "to": 2},
+    {"from": null, "key": "G-47:internal/conformance/fixtures_test.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to v0.4.0 and Protocol 1.3.0", "to": 1},
+    {"from": null, "key": "G-47:internal/metrics/metrics.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to v0.4.0 and Protocol 1.3.0", "to": 1},
+    {"from": null, "key": "G-47:internal/metrics/metrics_test.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to v0.4.0 and Protocol 1.3.0", "to": 6},
+    {"from": null, "key": "G-47:internal/overlay/loader.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to v0.4.0 and Protocol 1.3.0", "to": 3},
+    {"from": null, "key": "G-47:internal/overlay/loader_test.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to v0.4.0 and Protocol 1.3.0", "to": 1},
+    {"from": null, "key": "G-47:internal/perf/synthetic_test.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to v0.4.0 and Protocol 1.3.0", "to": 3},
+    {"from": null, "key": "G-47:internal/probe/http.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to v0.4.0 and Protocol 1.3.0", "to": 1},
+    {"from": null, "key": "G-47:internal/probe/synctest_test.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to v0.4.0 and Protocol 1.3.0", "to": 1},
+    {"from": null, "key": "G-47:internal/probe/tcp.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to v0.4.0 and Protocol 1.3.0", "to": 1},
+    {"from": null, "key": "G-47:internal/severity/severity_test.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to v0.4.0 and Protocol 1.3.0", "to": 1},
+    {"from": null, "key": "G-47:internal/table/table_test.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to v0.4.0 and Protocol 1.3.0", "to": 1},
+    {"from": null, "key": "G-47:internal/treegate/names_test.go", "kind": "laws", "owner": "@VirtualMachinist", "reason": "chore(go-tops): upgrade to v0.4.0 and Protocol 1.3.0", "to": 1}
   ],
   "survivors_timed_out": [
     "cmd/simplex/serve.go:listenAllowed:INVERT_LOGICAL:984c74e5ea533eae637179e2bdba77b4ca5c7899ab2ae64518c016189cbe0583",
